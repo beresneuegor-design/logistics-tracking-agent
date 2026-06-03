@@ -1,0 +1,158 @@
+{
+  "name": "Agent 4 — Tracking",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [
+        656,
+        -224
+      ],
+      "id": "44602501-8380-4552-9bc5-b19bb0aca58f",
+      "typeVersion": 1.3,
+      "webhookId": "741ebb0b-99e0-4148-9603-849fd5f5a172",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer YOUR_GROQ_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "=application/json",
+        "body": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"Извлеки данные из сообщения и ответь ТОЛЬКО в таком формате без лишних слов:\\nВодитель: [имя]\\nЛокация: [город]\\nСтатус: [статус груза]\\n\\nЕсли какого-то поля нет — напиши не указано.\"},\n    {\"role\": \"user\", \"content\": \"{{ $('Telegram Trigger').item.json.message.text }}\"}\n  ]\n}",
+        "options": {}
+      },
+      "name": "Groq AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        912,
+        -224
+      ],
+      "id": "33a8b90a-59e4-4aaf-9010-9deb79902e92",
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Лист1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "A1: Дата": "={{ $json.date }}",
+            "B1: Отправитель": "={{ $json.sender }}",
+            "C1: Водитель": "={{ $json.driver }}",
+            "D1: Локация": "={{ $json.location }}",
+            "E1: Статус": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {"id": "A1: Дата", "displayName": "A1: Дата", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "B1: Отправитель", "displayName": "B1: Отправитель", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "C1: Водитель", "displayName": "C1: Водитель", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "D1: Локация", "displayName": "D1: Локация", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "E1: Статус", "displayName": "E1: Статус", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true}
+          ]
+        },
+        "options": {}
+      },
+      "name": "Save to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1376,
+        -224
+      ],
+      "id": "afac4413-d486-4dcf-bc12-6cd35b67bdd1",
+      "typeVersion": 4.7,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CLIENT_CHAT_ID",
+        "text": "=📦 Уведомление для клиента:\n\nВаш груз обновил статус.\nВодитель: {{ $('Code in JavaScript').first().json.driver }}\nЛокация: {{ $('Code in JavaScript').first().json.location }}\nСтатус: {{ $('Code in JavaScript').first().json.status }}",
+        "additionalFields": {}
+      },
+      "name": "Notify Client",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        1616,
+        -224
+      ],
+      "id": "ad7b3e66-18ea-4422-9ab8-b35185331ec8",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.all()[0].json.choices[0].message.content;\n\nconst lines = text.split('\\n');\nlet driver = '';\nlet location = '';\nlet status = '';\n\nfor (const line of lines) {\n  if (line.startsWith('Водитель:')) driver = line.replace('Водитель:', '').trim();\n  if (line.startsWith('Локация:')) location = line.replace('Локация:', '').trim();\n  if (line.startsWith('Статус:')) status = line.replace('Статус:', '').trim();\n}\n\nreturn [{\n  json: {\n    date: new Date().toLocaleString('ru'),\n    sender: $('Telegram Trigger').first()?.json?.message?.from?.first_name || 'неизвестно',\n    driver,\n    location,\n    status\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -224
+      ],
+      "id": "78f644cd-b28f-4842-b86e-e824df596442",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{"node": "Groq AI", "type": "main", "index": 0}]]
+    },
+    "Groq AI": {
+      "main": [[{"node": "Code in JavaScript", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript": {
+      "main": [[{"node": "Save to Sheets", "type": "main", "index": 0}]]
+    },
+    "Save to Sheets": {
+      "main": [[{"node": "Notify Client", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
